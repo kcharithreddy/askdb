@@ -1,0 +1,17 @@
+__pycache__/
+*.pyc
+.venv/
+.env
+data/app.db
+data/indexes/
+data/llm_cache.sqlite
+data/spider/
+data/bird/
+eval/data/spider/
+eval/data/bird/
+node_modules/
+web/dist/
+.pytest_cache/
+.ruff_cache/
+*.egg-info/
+build/

@@ -1,0 +1,39 @@
+# Target databases AskDB can answer questions about.
+# Secrets never live here: postgres entries name the environment variable holding the URL.
+x-ecommerce: &ecommerce
+  name: Demo e-commerce
+  blocked_columns: [customers.email]          # never shown to the LLM, rejected by the guard
+  glossary:                                     # semantic layer: business terms defined once
+    revenue: "sum of order_items.quantity * order_items.unit_price * (1 - order_items.discount), excluding CANCELLED orders"
+    active customer: "a customer with at least one order in the last 90 days"
+    return rate: "returned order lines divided by all order lines"
+  descriptions:
+    orders.status: "one of DELIVERED, SHIPPED, PROCESSING, CANCELLED, RETURNED"
+    orders.channel: "web, mobile or store"
+    orders.order_date: "when the order was placed"
+    returns.reason: "DAMAGED, WRONG_SIZE, NOT_AS_DESCRIBED, CHANGED_MIND or LATE_DELIVERY"
+    returns.status: "REFUNDED, PENDING or REJECTED"
+    returns.created_at: "when the return was requested"
+    order_items.discount: "fraction between 0 and 1, e.g. 0.1 = 10% off"
+    order_items.unit_price: "price paid per unit before discount"
+    products.price: "current list price"
+    products.cost: "unit cost from the supplier"
+    products.is_active: "1/true if still sold"
+    customers.segment: "consumer or business"
+    reviews.rating: "1 (worst) to 5 (best)"
+    categories.parent_id: "NULL for top-level categories"
+    inventory.quantity: "units in stock"
+    marketing_campaigns.budget: "planned spend in USD"
+
+databases:
+  - id: ecommerce
+    <<: *ecommerce
+    dialect: sqlite
+    path: data/demo/ecommerce.sqlite
+
+  - id: ecommerce_pg
+    <<: *ecommerce
+    name: Demo e-commerce (PostgreSQL)
+    dialect: postgres
+    connection_env: ASKDB_DEMO_DB_URL           # postgresql://askdb_reader:...@postgres-demo/demo
+    schemas: [public]
