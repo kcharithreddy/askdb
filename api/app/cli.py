@@ -3,6 +3,7 @@
     python -m app.cli index [--db ID] [--force]
     python -m app.cli load-examples FILE.json      # [{"db_id", "question", "sql"}]
     python -m app.cli create-user EMAIL PASSWORD [--admin]
+    python -m app.cli set-password EMAIL [PASSWORD]      # PASSWORD defaults to ASKDB_ADMIN_PASSWORD
 """
 
 from __future__ import annotations
@@ -71,6 +72,28 @@ def cmd_create_user(args) -> int:
     return 0
 
 
+def cmd_set_password(args) -> int:
+    from app.auth.security import hash_password
+    from app.config import get_settings
+    from app.db.models import User
+    from app.db.session import init_db, session_factory
+
+    password = args.password or get_settings().admin_password
+    if not password:
+        print("no password given and ASKDB_ADMIN_PASSWORD is empty", file=sys.stderr)
+        return 1
+    init_db()
+    with session_factory()() as db:
+        user = db.scalar(select(User).where(User.email == args.email.strip().lower()))
+        if user is None:
+            print(f"no user {args.email}", file=sys.stderr)
+            return 1
+        user.password_hash = hash_password(password)
+        db.commit()
+    print(f"password updated for {user.email}")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(prog="askdb")
     sub = p.add_subparsers(dest="cmd", required=True)
@@ -86,6 +109,10 @@ def main(argv: list[str] | None = None) -> int:
     s.add_argument("password")
     s.add_argument("--admin", action="store_true")
     s.set_defaults(func=cmd_create_user)
+    s = sub.add_parser("set-password", help="reset a user's password (default: ASKDB_ADMIN_PASSWORD)")
+    s.add_argument("email")
+    s.add_argument("password", nargs="?")
+    s.set_defaults(func=cmd_set_password)
     args = p.parse_args(argv)
     return args.func(args)
 

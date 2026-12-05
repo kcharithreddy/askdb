@@ -44,7 +44,9 @@ Set `ASKDB_JWT_SECRET`, `ASKDB_ADMIN_PASSWORD` and `ANTHROPIC_API_KEY` in `.env`
 docker compose up --build -d
 ```
 
-Open http://localhost:8080 and sign in as `admin@askdb.local`. The stack includes the API, the web UI (nginx),
+Open http://localhost:8080 and sign in as `admin@askdb.local`. The admin account is created on the first start
+only; to change its password later, update `.env`, run `docker compose up -d`, then
+`docker compose exec api python -m app.cli set-password admin@askdb.local`. The stack includes the API, the web UI (nginx),
 a Postgres app database, a Postgres demo target with a `SELECT`-only role, and Redis. To add Prometheus
 (:9090), Grafana (:3000, dashboard provisioned) and Jaeger (:16686):
 
