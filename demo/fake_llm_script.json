@@ -1,0 +1,18 @@
+[
+  {"match": "Question: Which 5 products had the most returns",
+   "reply": {"summary": "Wireless Earbuds Eco had the most returns last month (21), followed by Wireless Earbuds Max (14) and Wireless Earbuds (10).", "explanation": "Counts returns created in November 2026 per product and keeps the five highest."}},
+  {"match": "Question: How many orders were placed in each month of 2026",
+   "reply": {"summary": "Monthly orders in 2026 ranged from about 360 to about 1,000, with the peak in November.", "explanation": "Groups 2026 orders by month and counts them."}},
+  {"match": "\n\nResult:\n",
+   "reply": {"summary": "Here is the result.", "explanation": "Runs the query shown."}},
+  {"match": "r.date",
+   "reply": {"reasoning": "returns has no date column; created_at is the return date.", "sql": "SELECT p.name, COUNT(*) AS returns FROM returns r JOIN order_items oi ON r.order_item_id = oi.id JOIN products p ON oi.product_id = p.id WHERE r.created_at >= '2026-11-01' AND r.created_at < '2026-12-01' GROUP BY p.name ORDER BY returns DESC LIMIT 5"}},
+  {"match": "### Question\nWhich 5 products had the most returns",
+   "reply": {"reasoning": "Join returns to products through order_items and count last month's returns.", "sql": "SELECT p.name, COUNT(*) AS returns FROM returns r JOIN order_items oi ON r.order_item_id = oi.id JOIN products p ON oi.product_id = p.id WHERE r.date >= '2026-11-01' AND r.date < '2026-12-01' GROUP BY p.name ORDER BY returns DESC LIMIT 5"}},
+  {"match": "### Question\nHow many orders were placed in each month of 2026",
+   "reply": {"reasoning": "Group 2026 orders by month.", "sql": "SELECT strftime('%Y-%m', order_date) AS month, COUNT(*) AS orders FROM orders WHERE order_date >= '2026-01-01' AND order_date < '2027-01-01' GROUP BY month ORDER BY month"}},
+  {"match": "### Question\nWhat is the average rating of each product category",
+   "reply": {"reasoning": "Average review rating per sub-category.", "sql": "SELECT c.name AS category, ROUND(AVG(r.rating), 2) AS avg_rating FROM reviews r JOIN products p ON r.product_id = p.id JOIN categories c ON p.category_id = c.id GROUP BY c.name ORDER BY avg_rating DESC"}},
+  {"match": "### Question\nWhich customer country has the highest number of returns",
+   "reply": {"reasoning": "Returns -> order_items -> orders -> customers.", "sql": "SELECT c.country, COUNT(*) AS returns FROM returns r JOIN order_items oi ON r.order_item_id = oi.id JOIN orders o ON oi.order_id = o.id JOIN customers c ON o.customer_id = c.id GROUP BY c.country ORDER BY returns DESC"}}
+]
