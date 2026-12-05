@@ -37,3 +37,18 @@ databases:
     dialect: postgres
     connection_env: ASKDB_DEMO_DB_URL           # postgresql://askdb_reader:...@postgres-demo/demo
     schemas: [public]
+
+  # --- Your own database ------------------------------------------------------
+  # 1. Put its URL in .env (never in this file), e.g. for Postgres on the same computer as Docker:
+  #      MYDB_URL=postgresql://askdb_reader:PASSWORD@host.docker.internal:5432/DBNAME
+  # 2. Uncomment and edit the entry below, then: docker compose restart api
+  #
+  # - id: mydb
+  #   name: My database
+  #   dialect: postgres
+  #   connection_env: MYDB_URL
+  #   schemas: [public]
+  #   # allowed_tables: [orders, customers]     # optional: only these tables
+  #   # blocked_columns: [customers.email]      # optional: never shown or queried
+  #   # glossary:                               # optional: define business terms once
+  #   #   revenue: "sum of orders.amount excluding refunds"

@@ -103,6 +103,21 @@ After a schema change, run `make index` again (or call the admin endpoint `POST 
 API container also does it on every start). Indexes are versioned by a hash of the schema structure, so an index
 is rebuilt only when that hash changed.
 
+With Docker Compose, put the URL in `.env` (it is passed to the API) and run `docker compose restart api`;
+`databases.yaml` is mounted, so no rebuild is needed. For a Postgres running on the Docker host itself, use
+`host.docker.internal` as the host name and let Postgres accept connections from Docker:
+
+```sql
+-- in psql as a superuser, on the database you want to connect
+CREATE ROLE askdb_reader LOGIN PASSWORD 'choose-one';
+GRANT USAGE ON SCHEMA public TO askdb_reader;
+GRANT SELECT ON ALL TABLES IN SCHEMA public TO askdb_reader;
+ALTER ROLE askdb_reader SET default_transaction_read_only = on;
+ALTER SYSTEM SET listen_addresses = 'localhost,172.17.0.1';   -- 172.17.0.1 = Docker's bridge address
+```
+
+and add `host all askdb_reader 172.16.0.0/12 scram-sha-256` to `pg_hba.conf`, then restart Postgres.
+
 ## Results
 
 **Schema retrieval** on the demo gold set (45 questions over a 12-table e-commerce database), no LLM involved:
