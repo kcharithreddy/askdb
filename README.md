@@ -103,7 +103,7 @@ After a schema change, run `make index` again (or call the admin endpoint `POST 
 API container also does it on every start). Indexes are versioned by a hash of the schema structure, so an index
 is rebuilt only when that hash changed.
 
-With Docker Compose, put the URL in `.env` (it is passed to the API) and run `docker compose restart api`;
+With Docker Compose, put the URL in `.env` (it is passed to the API) and run `docker compose up -d`;
 `databases.yaml` is mounted, so no rebuild is needed. For a Postgres running on the Docker host itself, use
 `host.docker.internal` as the host name and let Postgres accept connections from Docker:
 

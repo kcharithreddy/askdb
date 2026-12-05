@@ -29,7 +29,7 @@ services:
     ports: ["8000:8000"]
     volumes:
       - indexes:/srv/askdb/data/indexes
-      - ./databases.yaml:/srv/askdb/databases.yaml:ro   # edit, then: docker compose restart api
+      - ./databases.yaml:/srv/askdb/databases.yaml:ro   # edit, then: docker compose restart api (.env changes: up -d)
     extra_hosts: ["host.docker.internal:host-gateway"]
     depends_on:
       postgres-app: { condition: service_healthy }

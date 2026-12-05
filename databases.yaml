@@ -41,7 +41,8 @@ databases:
   # --- Your own database ------------------------------------------------------
   # 1. Put its URL in .env (never in this file), e.g. for Postgres on the same computer as Docker:
   #      MYDB_URL=postgresql://askdb_reader:PASSWORD@host.docker.internal:5432/DBNAME
-  # 2. Uncomment and edit the entry below, then: docker compose restart api
+  # 2. Uncomment and edit the entry below, then: docker compose up -d
+  #    (after editing only this file, docker compose restart api is enough)
   #
   # - id: mydb
   #   name: My database
