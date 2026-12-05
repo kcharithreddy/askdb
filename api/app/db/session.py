@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import logging
 from collections.abc import Iterator
 from pathlib import Path
 
@@ -36,9 +37,34 @@ def reset_engine() -> None:
     _engine, _SessionLocal = None, None
 
 
+ALEMBIC_INI = Path(__file__).resolve().parents[2] / "alembic.ini"
+
+
 def init_db() -> None:
-    """Create tables if missing (dev/tests). Production uses Alembic migrations."""
-    Base.metadata.create_all(get_engine())
+    """Bring the app database up to the latest Alembic revision.
+
+    A database created before migrations existed (tables present, no alembic_version)
+    is stamped at head instead of migrated. Without alembic.ini (e.g. a stripped
+    install) it falls back to create_all.
+    """
+    engine = get_engine()
+    if not ALEMBIC_INI.exists():
+        Base.metadata.create_all(engine)
+        return
+    logging.getLogger("alembic").setLevel(logging.WARNING)  # its plugins log at import time
+    from alembic import command
+    from alembic.config import Config
+    from sqlalchemy import inspect
+
+    cfg = Config(str(ALEMBIC_INI))
+    cfg.attributes["configure_logging"] = False
+    with engine.begin() as conn:
+        cfg.attributes["connection"] = conn
+        tables = set(inspect(conn).get_table_names())
+        if "alembic_version" not in tables and "runs" in tables:
+            command.stamp(cfg, "head")
+        else:
+            command.upgrade(cfg, "head")
 
 
 def session_factory() -> sessionmaker:

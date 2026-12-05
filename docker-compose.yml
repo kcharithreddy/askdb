@@ -1,0 +1,94 @@
+# AskDB: full stack.  cp .env.example .env  (set an LLM key)  &&  docker compose up --build
+# UI http://localhost:8080 · API docs http://localhost:8000/docs · Grafana http://localhost:3000 · Jaeger http://localhost:16686
+name: askdb
+
+x-api-env: &api-env
+  ASKDB_APP_DATABASE_URL: postgresql://askdb:${APP_DB_PASSWORD:-askdb}@postgres-app:5432/askdb
+  ASKDB_DEMO_DB_URL: postgresql://askdb_reader:${ASKDB_READER_PASSWORD:-reader}@postgres-demo:5432/demo
+  ASKDB_REDIS_URL: redis://redis:6379/0
+  ASKDB_OTEL_ENDPOINT: http://jaeger:4318
+  ASKDB_CORS_ORIGINS: http://localhost:8080
+  ASKDB_JWT_SECRET: ${ASKDB_JWT_SECRET:?set ASKDB_JWT_SECRET in .env}
+  ASKDB_ADMIN_EMAIL: ${ASKDB_ADMIN_EMAIL:-admin@askdb.local}
+  ASKDB_ADMIN_PASSWORD: ${ASKDB_ADMIN_PASSWORD:?set ASKDB_ADMIN_PASSWORD in .env}
+  ASKDB_LLM_PROVIDER: ${ASKDB_LLM_PROVIDER:-anthropic}
+  ASKDB_LLM_MODEL: ${ASKDB_LLM_MODEL:-claude-opus-5-5}
+  ASKDB_LLM_EFFORT: ${ASKDB_LLM_EFFORT:-medium}
+  ASKDB_FAKE_LLM_SCRIPT: /srv/askdb/demo/fake_llm_script.json
+  ASKDB_OLLAMA_URL: ${ASKDB_OLLAMA_URL:-http://host.docker.internal:11434}
+  ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+  OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+
+services:
+  api:
+    build: { context: ., dockerfile: api/Dockerfile }
+    environment: *api-env
+    ports: ["8000:8000"]
+    volumes: ["indexes:/srv/askdb/data/indexes"]
+    extra_hosts: ["host.docker.internal:host-gateway"]
+    depends_on:
+      postgres-app: { condition: service_healthy }
+      postgres-demo: { condition: service_healthy }
+      redis: { condition: service_started }
+    restart: unless-stopped
+
+  web:
+    build: ./web
+    ports: ["8080:8080"]
+    depends_on: [api]
+    restart: unless-stopped
+
+  # App database: users, conversations, runs, feedback, examples.
+  postgres-app:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: askdb
+      POSTGRES_PASSWORD: ${APP_DB_PASSWORD:-askdb}
+      POSTGRES_DB: askdb
+    volumes: ["app-db:/var/lib/postgresql/data"]
+    healthcheck: { test: ["CMD-SHELL", "pg_isready -U askdb"], interval: 5s, retries: 10 }
+
+  # Target database the questions are about (demo e-commerce data), reached with a SELECT-only role.
+  postgres-demo:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${DEMO_DB_ADMIN_PASSWORD:-postgres}
+      ASKDB_READER_PASSWORD: ${ASKDB_READER_PASSWORD:-reader}
+    volumes:
+      - demo-db:/var/lib/postgresql/data
+      - ./ops/postgres:/docker-entrypoint-initdb.d:ro
+    healthcheck: { test: ["CMD-SHELL", "pg_isready -U postgres -d demo"], interval: 5s, retries: 20 }
+
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--save", "", "--maxmemory", "256mb", "--maxmemory-policy", "allkeys-lru"]
+
+  prometheus:
+    image: prom/prometheus:v2.55.1
+    volumes: ["./ops/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro"]
+    ports: ["9090:9090"]
+    profiles: [observability]
+
+  grafana:
+    image: grafana/grafana:11.3.0
+    environment:
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+    volumes:
+      - ./ops/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./ops/grafana/dashboards:/var/lib/grafana/dashboards:ro
+    ports: ["3000:3000"]
+    depends_on: [prometheus]
+    profiles: [observability]
+
+  jaeger:
+    image: jaegertracing/all-in-one:1.62.0
+    environment: { COLLECTOR_OTLP_ENABLED: "true" }
+    ports: ["16686:16686"]
+    profiles: [observability]
+
+volumes:
+  app-db:
+  demo-db:
+  indexes:

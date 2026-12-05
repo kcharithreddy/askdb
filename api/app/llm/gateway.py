@@ -208,7 +208,8 @@ class FakeProvider(Provider):
     """Deterministic provider for tests and offline demos.
 
     ``responder(system, user) -> dict | str`` decides the reply. A scripted JSON file
-    maps a substring of the prompt to the reply (first match wins).
+    maps prompt substrings to the reply: ``match`` is one substring or a list that must
+    all occur (first matching rule wins).
     """
 
     name = "fake"
@@ -220,7 +221,8 @@ class FakeProvider(Provider):
 
             def responder(system, user):
                 for rule in rules:
-                    if rule["match"] in user:
+                    needles = rule["match"] if isinstance(rule["match"], list) else [rule["match"]]
+                    if all(n in user for n in needles):
                         return rule["reply"]
                 return {"reasoning": "no scripted reply", "sql": "SELECT 1"}
 
@@ -286,4 +288,6 @@ def make_gateway(settings: Settings | None = None, provider: str | None = None, 
         p = FakeProvider(script=s.fake_llm_script)
     else:
         raise ValueError(f"unknown LLM provider {name}")
-    return LLMGateway(p, model, make_cache(s), effort=s.llm_effort if name == "anthropic" else "")
+    # Scripted replies are free and change when the script is edited: never serve them from a cache.
+    cache = NullCache() if name == "fake" else make_cache(s)
+    return LLMGateway(p, model, cache, effort=s.llm_effort if name == "anthropic" else "")

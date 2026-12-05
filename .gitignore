@@ -17,3 +17,4 @@ web/dist/
 build/
 data/_downloads/
 data/eval_indexes/
+*.tsbuildinfo
