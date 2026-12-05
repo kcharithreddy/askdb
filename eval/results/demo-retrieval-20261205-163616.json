@@ -1,0 +1,55 @@
+{
+  "benchmark": "demo",
+  "split": "dev",
+  "kind": "retrieval",
+  "created": "20261205-163616",
+  "configs": {
+    "bm25": {
+      "recall@3": 0.8481,
+      "recall@5": 0.9389,
+      "selected_recall": 0.8926,
+      "all_gold_tables_selected": 0.7556,
+      "avg_tables_selected": 3.16,
+      "n": 45
+    },
+    "dense": {
+      "recall@3": 0.9,
+      "recall@5": 0.95,
+      "selected_recall": 0.9185,
+      "all_gold_tables_selected": 0.8,
+      "avg_tables_selected": 3.42,
+      "n": 45
+    },
+    "hybrid": {
+      "recall@3": 0.9185,
+      "recall@5": 0.95,
+      "selected_recall": 0.9241,
+      "all_gold_tables_selected": 0.8,
+      "avg_tables_selected": 3.36,
+      "n": 45
+    },
+    "hybrid+values": {
+      "recall@3": 0.9185,
+      "recall@5": 0.95,
+      "selected_recall": 0.9315,
+      "all_gold_tables_selected": 0.8,
+      "avg_tables_selected": 3.47,
+      "n": 45
+    },
+    "hybrid+values+graph": {
+      "recall@3": 0.9185,
+      "recall@5": 0.95,
+      "selected_recall": 0.9852,
+      "all_gold_tables_selected": 0.9556,
+      "avg_tables_selected": 4.29,
+      "n": 45
+    }
+  },
+  "embedder": "tfidf-char",
+  "avg_tables_per_db": 12,
+  "cutoff": {
+    "min_k": 3,
+    "max_k": 8,
+    "rel_threshold": 0.5
+  }
+}

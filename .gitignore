@@ -15,3 +15,5 @@ web/dist/
 .ruff_cache/
 *.egg-info/
 build/
+data/_downloads/
+data/eval_indexes/

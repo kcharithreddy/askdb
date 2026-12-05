@@ -45,7 +45,7 @@ class Settings(BaseSettings):
     embedder: str = "auto"  # auto | bge | openai | tfidf
     embedder_model: str = "BAAI/bge-small-en-v1.5"
     retrieval_mode: str = "hybrid"  # none | bm25 | dense | hybrid
-    retrieval_min_tables: int = 2
+    retrieval_min_tables: int = 3
     retrieval_max_tables: int = 8
     retrieval_rel_threshold: float = 0.5
 

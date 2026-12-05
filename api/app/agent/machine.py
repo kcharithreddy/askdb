@@ -40,7 +40,7 @@ END = "END"
 @dataclass(frozen=True)
 class AgentConfig:
     retrieval_mode: str = "hybrid"  # none | bm25 | dense | hybrid
-    min_tables: int = 2
+    min_tables: int = 3
     max_tables: int = 8
     rel_threshold: float = 0.5
     use_join_graph: bool = True
