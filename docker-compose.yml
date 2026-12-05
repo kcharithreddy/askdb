@@ -46,7 +46,7 @@ services:
       POSTGRES_PASSWORD: ${APP_DB_PASSWORD:-askdb}
       POSTGRES_DB: askdb
     volumes: ["app-db:/var/lib/postgresql/data"]
-    healthcheck: { test: ["CMD-SHELL", "pg_isready -U askdb"], interval: 5s, retries: 10 }
+    healthcheck: { test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U askdb"], interval: 5s, retries: 10 }
 
   # Target database the questions are about (demo e-commerce data), reached with a SELECT-only role.
   postgres-demo:
@@ -58,7 +58,7 @@ services:
     volumes:
       - demo-db:/var/lib/postgresql/data
       - ./ops/postgres:/docker-entrypoint-initdb.d:ro
-    healthcheck: { test: ["CMD-SHELL", "pg_isready -U postgres -d demo"], interval: 5s, retries: 20 }
+    healthcheck: { test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres -d demo"], interval: 5s, retries: 20 }
 
   redis:
     image: redis:7-alpine
