@@ -52,6 +52,7 @@ services:
       POSTGRES_DB: askdb
     volumes: ["app-db:/var/lib/postgresql/data"]
     healthcheck: { test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U askdb"], interval: 5s, retries: 10 }
+    restart: unless-stopped
 
   # Target database the questions are about (demo e-commerce data), reached with a SELECT-only role.
   postgres-demo:
@@ -64,10 +65,12 @@ services:
       - demo-db:/var/lib/postgresql/data
       - ./ops/postgres:/docker-entrypoint-initdb.d:ro
     healthcheck: { test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres -d demo"], interval: 5s, retries: 20 }
+    restart: unless-stopped
 
   redis:
     image: redis:7-alpine
     command: ["redis-server", "--save", "", "--maxmemory", "256mb", "--maxmemory-policy", "allkeys-lru"]
+    restart: unless-stopped
 
   prometheus:
     image: prom/prometheus:v2.55.1
