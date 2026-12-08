@@ -1,4 +1,5 @@
 # AskDB: full stack.  cp .env.example .env  (set an LLM key)  &&  docker compose up --build
+# Ports listen on 127.0.0.1 only (this machine). Set ASKDB_BIND=0.0.0.0 in .env to open them to your network.
 # UI http://localhost:8080 · API docs http://localhost:8000/docs · Grafana http://localhost:3000 · Jaeger http://localhost:16686
 name: askdb
 
@@ -26,7 +27,7 @@ services:
     # connection_env in databases.yaml) can live there. The settings below take precedence.
     env_file: [{ path: .env, required: false }]
     environment: *api-env
-    ports: ["8000:8000"]
+    ports: ["${ASKDB_BIND:-127.0.0.1}:8000:8000"]
     volumes:
       - indexes:/srv/askdb/data/indexes
       - ./databases.yaml:/srv/askdb/databases.yaml:ro   # edit, then: docker compose restart api (.env changes: up -d)
@@ -39,7 +40,7 @@ services:
 
   web:
     build: ./web
-    ports: ["8080:8080"]
+    ports: ["${ASKDB_BIND:-127.0.0.1}:8080:8080"]
     depends_on: [api]
     restart: unless-stopped
 
@@ -75,7 +76,7 @@ services:
   prometheus:
     image: prom/prometheus:v2.55.1
     volumes: ["./ops/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro"]
-    ports: ["9090:9090"]
+    ports: ["${ASKDB_BIND:-127.0.0.1}:9090:9090"]
     profiles: [observability]
 
   grafana:
@@ -86,14 +87,14 @@ services:
     volumes:
       - ./ops/grafana/provisioning:/etc/grafana/provisioning:ro
       - ./ops/grafana/dashboards:/var/lib/grafana/dashboards:ro
-    ports: ["3000:3000"]
+    ports: ["${ASKDB_BIND:-127.0.0.1}:3000:3000"]
     depends_on: [prometheus]
     profiles: [observability]
 
   jaeger:
     image: jaegertracing/all-in-one:1.62.0
     environment: { COLLECTOR_OTLP_ENABLED: "true" }
-    ports: ["16686:16686"]
+    ports: ["${ASKDB_BIND:-127.0.0.1}:16686:16686"]
     profiles: [observability]
 
 volumes:
