@@ -6,6 +6,8 @@ import hashlib
 import json
 from dataclasses import asdict, dataclass, field
 
+from app.sql.identifiers import qualified
+
 
 @dataclass
 class Column:
@@ -27,7 +29,11 @@ class ForeignKey:
 
     @property
     def condition(self) -> str:
-        return f"{self.table}.{self.column} = {self.ref_table}.{self.ref_column}"
+        return self.sql("sqlite")
+
+    def sql(self, dialect: str) -> str:
+        """The join condition, with names quoted as the dialect requires."""
+        return f"{qualified(self.table, self.column, dialect)} = {qualified(self.ref_table, self.ref_column, dialect)}"
 
 
 @dataclass

@@ -3,12 +3,14 @@
 from __future__ import annotations
 
 from app.schema.models import Schema, Table
+from app.sql.identifiers import ident
 
 DIALECT_RULES = {
     "postgres": (
         "PostgreSQL. Use ILIKE for case-insensitive matching, date_trunc()/EXTRACT() for dates, "
         "|| for string concatenation, and cast with ::numeric when dividing integers to get decimals. "
-        "Quote identifiers with double quotes only when needed."
+        "Names written in double quotes in the schema below (mixed case or reserved words, e.g. \"User\", "
+        "\"createdAt\") must be written exactly that way, quotes and case included; other names need no quotes."
     ),
     "sqlite": (
         "SQLite. Dates are TEXT: use strftime()/date() for date parts and compare ISO strings. "
@@ -75,12 +77,12 @@ def create_table_sql(t: Table, schema: Schema, with_samples: bool = True) -> str
     fks = {f.column.lower(): f for f in schema.foreign_keys if f.table == t.name}
     entries: list[tuple[str, str]] = []  # (column definition, comment)
     for c in t.columns:
-        code = f"  {_ident(c.name)} {c.type}"
+        code = f"  {ident(c.name, schema.dialect)} {c.type}"
         if c.primary_key:
             code += " PRIMARY KEY"
         fk = fks.get(c.name.lower())
         if fk:
-            code += f" REFERENCES {_ident(fk.ref_table)}({_ident(fk.ref_column)})"
+            code += f" REFERENCES {ident(fk.ref_table, schema.dialect)}({ident(fk.ref_column, schema.dialect)})"
         notes = []
         if c.description:
             notes.append(c.description.replace("\n", " "))
@@ -91,7 +93,7 @@ def create_table_sql(t: Table, schema: Schema, with_samples: bool = True) -> str
     for i, (code, comment) in enumerate(entries):
         sep = "," if i < len(entries) - 1 else ""
         lines.append(f"{code}{sep}" + (f"  -- {comment}" if comment else ""))
-    head = f"CREATE TABLE {_ident(t.name)} ("
+    head = f"CREATE TABLE {ident(t.name, schema.dialect)} ("
     if t.description:
         head += f"  -- {t.description}"
     out = head + "\n" + "\n".join(lines) + "\n);"
@@ -102,8 +104,6 @@ def create_table_sql(t: Table, schema: Schema, with_samples: bool = True) -> str
     return out
 
 
-def _ident(name: str) -> str:
-    return name if name.replace("_", "").isalnum() and not name[0].isdigit() else f'"{name}"'
 
 
 def build_generate_prompt(

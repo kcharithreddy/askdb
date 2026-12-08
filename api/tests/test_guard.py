@@ -85,3 +85,56 @@ def test_syntax_error(guard):
 def test_transpile_postgres_to_sqlite():
     out = transpile("SELECT name FROM t WHERE name ILIKE '%a%'", "postgres", "sqlite")
     assert "LIKE" in out.upper()
+
+
+# --------------------------------------------------- mixed-case names (e.g. Prisma schemas on Postgres)
+from app.schema.models import Column, ForeignKey, Schema, Table  # noqa: E402
+from app.sql.identifiers import ident, needs_quotes  # noqa: E402
+
+
+@pytest.fixture
+def prisma_schema():
+    cols = lambda *names: [Column(n, "TEXT") for n in names]  # noqa: E731
+    return Schema("p", "postgres", [
+        Table("College", cols("id", "name", "placementRate", "city")),
+        Table("Review", cols("id", "rating", "collegeId", "userId")),
+        Table("User", cols("id", "name")),
+    ], [ForeignKey("Review", "collegeId", "College", "id")])
+
+
+def test_identifier_quoting_rules():
+    assert not needs_quotes("orders", "postgres") and not needs_quotes("order_items", "sqlite")
+    assert needs_quotes("College", "postgres") and not needs_quotes("College", "sqlite")
+    assert needs_quotes("user", "postgres") and needs_quotes("order", "sqlite")  # reserved words
+    assert ident("placementRate", "postgres") == '"placementRate"' and ident("city", "postgres") == "city"
+
+
+def test_postgres_mixed_case_names_are_quoted(prisma_schema):
+    g = SQLGuard(prisma_schema, "postgres", max_rows=50)
+    r = g.check("SELECT name, placementRate FROM College WHERE city = 'Pune'")
+    assert r.ok and r.sql == """SELECT name, "placementRate" FROM "College" WHERE city = 'Pune' LIMIT 50"""
+    r = g.check('SELECT c.name, AVG(r.rating) FROM review r JOIN College c ON r.collegeid = c.id GROUP BY c.name')
+    assert r.ok and '"Review" AS r' in r.sql and 'r."collegeId" = c.id' in r.sql
+    assert g.check("SELECT name FROM User").sql.startswith('SELECT name FROM "User"')
+
+
+def test_postgres_case_fix_leaves_own_names_alone(prisma_schema):
+    g = SQLGuard(prisma_schema, "postgres", max_rows=50, enforce_limit=False)
+    sql = 'WITH top AS (SELECT "placementRate" AS rate FROM "College") SELECT rate FROM top'
+    assert g.check(sql).sql == sql  # already correct: unchanged
+    r = g.check('SELECT city, COUNT(*) AS placementrate FROM "College" GROUP BY city ORDER BY placementrate')
+    assert r.ok and r.sql.endswith("ORDER BY placementrate")  # an alias, not the real column
+
+
+def test_sqlite_names_are_not_rewritten(prisma_schema):
+    sqlite_schema = Schema("p", "sqlite", prisma_schema.tables, prisma_schema.foreign_keys)
+    sql = "SELECT name, placementRate FROM College"
+    assert SQLGuard(sqlite_schema, "sqlite", enforce_limit=False).check(sql).sql == sql
+
+
+def test_join_and_value_hints_quote_for_postgres(prisma_schema):
+    from app.schema.values import ValueMatch
+
+    assert prisma_schema.foreign_keys[0].sql("postgres") == '"Review"."collegeId" = "College".id'
+    assert prisma_schema.foreign_keys[0].condition == "Review.collegeId = College.id"
+    assert ValueMatch("pune", "College", "city", "Pune", 100).sql_hint("postgres") == '"College".city = \'Pune\''

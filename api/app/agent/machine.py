@@ -224,12 +224,12 @@ class Agent:
             state.selected_tables = tables
             if self.config.use_join_graph:  # full schema: give every FK among the tables
                 tset = set(tables)
-                state.join_paths = [f.condition for f in idx.schema.foreign_keys
+                state.join_paths = [f.sql(idx.schema.dialect) for f in idx.schema.foreign_keys
                                     if f.table in tset and f.ref_table in tset]
         if self.config.use_value_linking:
             matches = idx.linker.link(state.standalone_question, allowed_tables=set(state.selected_tables))
             state.matched_values = [{"phrase": m.phrase, "table": m.table, "column": m.column, "value": m.value,
-                                     "hint": m.hint} for m in matches]
+                                     "hint": m.sql_hint(idx.schema.dialect)} for m in matches]
         state.date_ranges = [{"phrase": d.phrase, "start": d.start.isoformat(), "end": d.end.isoformat(),
                               "hint": d.hint} for d in resolve_dates(state.standalone_question, state.today)]
         if self.config.use_few_shot:

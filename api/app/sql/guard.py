@@ -22,6 +22,7 @@ from sqlglot.errors import ParseError
 from sqlglot.optimizer.scope import Scope, traverse_scope
 
 from app.schema.models import Schema
+from app.sql.identifiers import needs_quotes
 
 DIALECTS = {"postgres": "postgres", "postgresql": "postgres", "sqlite": "sqlite"}
 
@@ -112,9 +113,52 @@ class SQLGuard:
             return GuardResult(False, sql, issues, tables)
 
         out_sql, limited = sql, False
+        if self._fix_identifier_case(tree):
+            out_sql = tree.sql(dialect=self.dialect)
         if self.enforce_limit:
-            out_sql, limited = self._apply_limit(tree, sql)
+            out_sql, limited = self._apply_limit(tree, out_sql)
         return GuardResult(True, out_sql, [], tables, limited)
+
+    # ------------------------------------------------------- identifier case
+    def _fix_identifier_case(self, tree: exp.Expression) -> bool:
+        """On PostgreSQL, write names of real mixed-case or reserved tables and columns in their exact
+        quoted form (College -> "College"), since unquoted names are folded to lower case. Names the
+        query defines itself (aliases, CTEs) are left alone. Returns True if anything changed."""
+        if self.dialect != "postgres":
+            return False
+        own = {c.alias_or_name.lower() for c in tree.find_all(exp.CTE)}
+        own |= {a.alias.lower() for a in tree.find_all(exp.Alias) if a.alias}
+        own |= {t.alias.lower() for t in tree.find_all(exp.Table) if t.alias}
+        own |= {q.alias.lower() for q in tree.find_all(exp.Subquery) if q.alias}
+        columns: dict[str, str] = {}
+        for t in self.schema.tables:
+            for c in t.columns:
+                columns.setdefault(c.name.lower(), c.name)
+        changed = False
+
+        def fix(node: exp.Identifier, exact: str) -> None:
+            nonlocal changed
+            if needs_quotes(exact, "postgres") and (node.this != exact or not node.quoted):
+                node.set("this", exact)
+                node.set("quoted", True)
+                changed = True
+
+        for t in tree.find_all(exp.Table):
+            real = self._tables.get(t.name.lower())
+            if real is not None and t.name.lower() not in own and isinstance(t.this, exp.Identifier):
+                fix(t.this, real.name)
+        for col in tree.find_all(exp.Column):
+            name = col.this
+            if isinstance(name, exp.Identifier) and (name.quoted or name.name.lower() not in own):
+                exact = columns.get(name.name.lower())
+                if exact is not None:
+                    fix(name, exact)
+            qual = col.args.get("table")
+            if isinstance(qual, exp.Identifier) and qual.name.lower() not in own:
+                real = self._tables.get(qual.name.lower())
+                if real is not None:
+                    fix(qual, real.name)
+        return changed
 
     # ------------------------------------------------------------ read-only
     def _check_read_only(self, tree: exp.Expression) -> list[GuardIssue]:

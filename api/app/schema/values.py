@@ -18,6 +18,7 @@ from rapidfuzz import fuzz, process
 
 from app.schema.connection import TargetConfig, open_postgres_readonly, open_sqlite_readonly
 from app.schema.models import Schema
+from app.sql.identifiers import qualified
 
 TEXT_TYPES = ("CHAR", "TEXT", "CLOB", "STRING", "VARCHAR", "CHARACTER")
 MAX_DISTINCT = 2000  # skip columns with more distinct values than this (free text, ids)
@@ -49,8 +50,11 @@ class ValueMatch:
 
     @property
     def hint(self) -> str:
+        return self.sql_hint("sqlite")
+
+    def sql_hint(self, dialect: str) -> str:
         v = self.value.replace("'", "''")
-        return f"{self.table}.{self.column} = '{v}'"
+        return f"{qualified(self.table, self.column, dialect)} = '{v}'"
 
 
 @dataclass

@@ -15,10 +15,11 @@ class JoinPlan:
     bridges: list[str]  # tables added only to connect others
     joins: list[ForeignKey]  # edges of the connecting tree
     disconnected: list[str]  # retrieved tables that cannot be reached from the others
+    dialect: str = "sqlite"
 
     @property
     def conditions(self) -> list[str]:
-        return [j.condition for j in self.joins]
+        return [j.sql(self.dialect) for j in self.joins]
 
 
 class SchemaGraph:
@@ -45,7 +46,7 @@ class SchemaGraph:
         """
         tables = [t for t in dict.fromkeys(tables) if t in self.g]
         if not tables:
-            return JoinPlan([], [], [], [])
+            return JoinPlan([], [], [], [], self.schema.dialect)
         tree_nodes = {tables[0]}
         edges: list[tuple[str, str]] = []
         remaining = tables[1:]
@@ -82,4 +83,5 @@ class SchemaGraph:
             bridges=bridges,
             joins=joins,
             disconnected=disconnected,
+            dialect=self.schema.dialect,
         )
