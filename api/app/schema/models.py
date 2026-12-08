@@ -71,10 +71,12 @@ class Schema:
         return [t.name for t in self.tables]
 
     def structure_hash(self) -> str:
-        """Hash of names/types/keys only: re-index when the structure changes."""
+        """Hash of names, types, keys and descriptions: re-index when any of them changes
+        (including descriptions added in databases.yaml). Data rows are not included."""
         payload = {
             "tables": sorted(
-                (t.name, sorted((c.name, c.type, c.primary_key) for c in t.columns)) for t in self.tables
+                (t.name, t.description, sorted((c.name, c.type, c.primary_key, c.description) for c in t.columns))
+                for t in self.tables
             ),
             "fks": sorted((f.table, f.column, f.ref_table, f.ref_column) for f in self.foreign_keys),
         }

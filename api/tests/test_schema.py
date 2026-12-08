@@ -77,3 +77,13 @@ def test_resolve_dates():
     assert r["march 2026"] == ("2026-03-01", "2026-04-01")
     jan = {d.phrase: d for d in resolve_dates("last month", date(2026, 1, 15))}
     assert jan["last month"].start == date(2025, 12, 1)
+
+
+def test_description_change_changes_index_version():
+    from app.schema.models import Column, Schema, Table
+
+    def schema(desc):
+        return Schema("d", "postgres", [Table("College", [Column("fees", "INTEGER", description=desc)])])
+
+    assert schema("").structure_hash() != schema("yearly fees in rupees").structure_hash()
+    assert schema("x").structure_hash() == schema("x").structure_hash()
